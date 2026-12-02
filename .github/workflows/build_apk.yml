@@ -9,76 +9,25 @@ jobs:
   build:
     runs-on: ubuntu-22.04
     timeout-minutes: 90
-    env:
-      ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
-      ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
-      JAVA_HOME: /usr/lib/jvm/temurin-17-jdk-amd64
-      PIP_DISABLE_PIP_VERSION_CHECK: "1"
+    container:
+      image: kivy/buildozer:latest
+      volumes:
+        - /home/runner/.buildozer:/home/user/.buildozer
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: "17"
-
-      - name: Set up Python 3.10
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.10"
-
-      - name: Install system dependencies
+      - name: Verify environment
         run: |
-          sudo apt-get update -y
-          sudo apt-get install -y \
-            git zip unzip openjdk-17-jdk python3-pip \
-            autoconf automake libtool pkg-config zlib1g-dev \
-            libncurses5-dev libncursesw5-dev libtinfo5 cmake gettext \
-            libltdl-dev libssl-dev libffi-dev
-
-      - name: Verify Java
-        run: |
-          echo "JAVA_HOME=$JAVA_HOME"
-          java -version
-          which java
-          ls /usr/lib/jvm/ || true
-
-      - name: Install buildozer with pinned pip/cython
-        run: |
-          python -m pip install --upgrade "pip<24.1" "setuptools<70" wheel
-          python -m pip install "cython==0.29.36" "buildozer==1.5.0"
-
-      - name: Prepare SDK + sdkmanager compat path
-        run: |
-          SDK="$ANDROID_HOME"
-          mkdir -p "$SDK"
-          cd /tmp
-          curl -sSL -o cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
-          unzip -q -o cmdtools.zip -d "$SDK/cmdline-tools-tmp"
-          mkdir -p "$SDK/cmdline-tools"
-          rm -rf "$SDK/cmdline-tools/latest"
-          mv "$SDK/cmdline-tools-tmp/cmdline-tools" "$SDK/cmdline-tools/latest"
-
-          mkdir -p "$SDK/tools/bin"
-          ln -sf "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"
-          ln -sf "$SDK/cmdline-tools/latest/bin/avdmanager" "$SDK/tools/bin/avdmanager"
-          ln -sfn "$SDK/cmdline-tools/latest/lib" "$SDK/tools/lib"
-
-          echo "=== sdkmanager 版本检查（应为 Java 17）==="
-          "$SDK/tools/bin/sdkmanager" --version || true
-
-          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
-          yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" \
-            "platform-tools" "build-tools;33.0.2" "platforms;android-33" 2>&1 | tail -10 || true
-          echo "=== aidl ==="
-          find "$SDK" -name "aidl" -type f | head -3
+          python3 --version
+          buildozer --version
+          java -version 2>&1 || true
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls $ANDROID_HOME 2>/dev/null || true
 
       - name: Build APK (debug)
         run: |
           set -o pipefail
-          export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
           buildozer -v android debug 2>&1 | tail -250
           echo "=== bin ==="
           ls -la bin/ 2>/dev/null || true
