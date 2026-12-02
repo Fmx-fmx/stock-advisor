@@ -24,7 +24,6 @@ jobs:
             autoconf automake libtool pkg-config zlib1g-dev \
             libncurses-dev libtinfo-dev cmake gettext \
             libltdl-dev libssl-dev libffi-dev
-          # libtinfo5 在 Ubuntu 24.04 已移除，按需安装
           sudo apt-get install -y libtinfo5 || true
 
       - name: Install buildozer
@@ -32,15 +31,34 @@ jobs:
           pip install --upgrade pip
           pip install "cython<3.0" buildozer
 
+      - name: Pre-accept Android SDK licenses
+        run: |
+          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
+          export ANDROID_SDK_ROOT="$ANDROID_HOME"
+          mkdir -p "$ANDROID_HOME/licenses"
+          echo "y" | sdkmanager --licenses || true
+          yes | sdkmanager --licenses || true
+
       - name: Build APK (debug)
         run: |
-          buildozer -v android debug 2>&1 | tail -120
+          set -o pipefail
+          # 自动应答所有 y/N 提示（SDK 许可证）
+          yes | buildozer -v android debug 2>&1 | tail -150
+
+      - name: Locate APK
+        if: always()
+        run: |
+          echo "--- bin 目录 ---"
+          ls -la bin/ 2>/dev/null || echo "bin 不存在"
+          find . -name "*.apk" -type f 2>/dev/null | head -20
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         if: always()
         with:
           name: stock-advisor-apk
-          path: bin/*.apk
+          path: |
+            bin/*.apk
+            **/*.apk
           if-no-files-found: warn
           retention-days: 14
