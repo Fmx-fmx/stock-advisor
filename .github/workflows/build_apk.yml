@@ -21,9 +21,11 @@ jobs:
           sudo apt-get update -y
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk python3-pip \
-            autoconf libtool pkg-config zlib1g-dev \
-            libncurses5-dev libncursesw5-dev libtinfo5 \
-            cmake gettext libltdl-dev libssl-dev libffi-dev
+            autoconf automake libtool pkg-config zlib1g-dev \
+            libncurses-dev libtinfo-dev cmake gettext \
+            libltdl-dev libssl-dev libffi-dev
+          # libtinfo5 在 Ubuntu 24.04 已移除，按需安装
+          sudo apt-get install -y libtinfo5 || true
 
       - name: Install buildozer
         run: |
@@ -32,7 +34,7 @@ jobs:
 
       - name: Build APK (debug)
         run: |
-          buildozer -v android debug 2>&1 | tail -100
+          buildozer -v android debug 2>&1 | tail -120
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
