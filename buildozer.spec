@@ -16,3 +16,5 @@ permissions = INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK
 
 [buildozer]
 log_level = 2
+# 自动接受 SDK 许可证，避免构建卡在交互式确认
+android.accept_sdk_license = True
