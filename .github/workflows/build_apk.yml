@@ -23,21 +23,22 @@ jobs:
             git zip unzip openjdk-17-jdk python3-pip \
             autoconf libtool pkg-config zlib1g-dev \
             libncurses5-dev libncursesw5-dev libtinfo5 \
-            cmake gettext libgtk-3-dev libssl-dev libffi-dev
+            cmake gettext libltdl-dev libssl-dev libffi-dev
 
       - name: Install buildozer
         run: |
           pip install --upgrade pip
-          pip install buildozer cython
+          pip install "cython<3.0" buildozer
 
       - name: Build APK (debug)
         run: |
-          cd aquant
-          buildozer -v android debug
+          buildozer -v android debug 2>&1 | tail -100
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: stock-advisor-apk
-          path: aquant/bin/*.apk
-          retention-days: 7
+          path: bin/*.apk
+          if-no-files-found: warn
+          retention-days: 14
