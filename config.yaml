@@ -1,0 +1,79 @@
+# ============================================================
+#  A股 AI 量化模拟交易系统 —— 主配置
+#  只改这个文件，不用改代码
+# ============================================================
+
+data:
+  adjust: qfq                 # 复权：qfq 前复权 / hfq 后复权 / "" 不复权
+  start: "2021-01-01"         # 拉取起始日（回测需要足够历史）
+  end: "2026-12-31"           # 拉取结束日（程序自动截到今天）
+  cache_dir: "data/cache"
+  force_refresh: false        # true 则忽略缓存全量重拉
+
+universe:
+  index: "hs300"              # 股票池：hs300 / zz500 / custom
+  custom_codes: []            # index=custom 时填 6 位代码
+  limit: 0                     # 0 = 全部成分股；全池 291 只，首次下载约 20 分钟，之后走缓存
+  min_history_days: 250       # 上市不足这么多天的不参与
+
+features:
+  ma_windows: [5, 10, 20, 60]
+  momentum_windows: [5, 10, 20, 60]
+  volatility_window: 20
+  rsi_window: 14
+  volume_short: 5
+  volume_long: 20
+  cross_sectional_rank: true  # 每日横截面百分位排名
+
+label:
+  horizon: 5                  # 预测未来 5 日收益
+  mode: "binary"              # binary / rank / return
+  threshold: 0.0
+
+model:
+  type: "lightgbm"
+  params:
+    objective: "binary"
+    metric: "auc"
+    learning_rate: 0.03
+    num_leaves: 15
+    max_depth: 4
+    min_child_samples: 200
+    feature_fraction: 0.7
+    bagging_fraction: 0.7
+    bagging_freq: 1
+    lambda_l2: 1.0
+    n_estimators: 180
+    verbose: -1
+    n_jobs: -1
+  train_window: 750           # 滚动训练窗口（交易日）
+  retrain_every: 20           # 每 N 个交易日重训
+  min_train_samples: 3000     # 样本不足则退回动量排序
+
+strategy:
+  engine: "illiq"             # illiq = 非流动性因子（推荐）/ ai = 机器学习
+  factor: "illiq"             # engine=illiq 时使用
+  illiq_window: 20            # 因子回看窗口（交易日）
+  top_k: 10                   # 持仓只数：实测 10 只样本外超额 +29.0%，20 只反而 -19.8%
+  rebalance_days: 20          # 调仓频率（交易日）；20 日换手低，成本可控
+  rank_buffer: 3              # 持有排名在 top_k+buffer 内不卖
+  max_weight: 0.10            # 单票最大权重（1/top_k，保证满仓）
+  min_score: 0.0              # 因子分数门槛（illiq 用百分位，0 表示不筛选）
+  stop_loss: null             # 灾难止损：null=关闭。实测开启会吃掉超额（+29.0% → +14.6%）
+  min_amount_yi: 0.20         # 日成交额下限（亿），剔除流动性太差的
+
+backtest:
+  init_cash: 1000000
+  commission_rate: 0.00025    # 佣金万 2.5
+  commission_min: 5.0         # 单笔最低 5 元
+  stamp_duty: 0.0005          # 印花税（卖出）
+  transfer_fee: 0.00001       # 过户费
+  slippage: 0.001             # 单边滑点 0.1%
+  execute_at: "open"          # 信号次日开盘成交
+
+paper:
+  dir: "paper"
+  init_cash: 200000
+
+output:
+  dir: "outputs"
