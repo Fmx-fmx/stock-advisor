@@ -5,9 +5,8 @@ package.domain = com.yg
 source.dir = .
 source.include_exts = py,png,jpg,kv,json,svg,txt,yaml,parquet
 version = 1.0
-# 固定 charset-normalizer 到有通用 py3-none-any 轮子的版本，
-# 避开 PyPI 上 cp314-android 轮子被 pip 拒绝的问题
-requirements = python3,kivy,charset-normalizer==3.4.0
+# 只用 python3：不引入 kivy，从而不引入 requests/charset_normalizer 依赖链
+requirements = python3
 orientation = portrait
 fullscreen = 0
 
