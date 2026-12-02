@@ -7,19 +7,20 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 90
     env:
       ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
       ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
+      PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up Python
+      - name: Set up Python 3.10
         uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.10"
 
       - name: Install system dependencies
         run: |
@@ -27,21 +28,18 @@ jobs:
           sudo apt-get install -y \
             git zip unzip openjdk-17-jdk python3-pip \
             autoconf automake libtool pkg-config zlib1g-dev \
-            libncurses-dev libtinfo-dev cmake gettext \
+            libncurses5-dev libncursesw5-dev libtinfo5 cmake gettext \
             libltdl-dev libssl-dev libffi-dev
-          sudo apt-get install -y libtinfo5 || true
 
-      - name: Install buildozer
+      - name: Install buildozer with pinned pip/cython
         run: |
-          pip install --upgrade pip
-          pip install "cython<3.0" buildozer
+          python -m pip install --upgrade "pip<24.1" "setuptools<70" wheel
+          python -m pip install "cython==0.29.36" "buildozer==1.5.0"
 
-      - name: Step 1 - prepare SDK + sdkmanager compat path
+      - name: Prepare SDK + sdkmanager compat path
         run: |
           SDK="$ANDROID_HOME"
           mkdir -p "$SDK"
-
-          # 下载 commandline-tools
           cd /tmp
           curl -sSL -o cmdtools.zip "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip"
           unzip -q -o cmdtools.zip -d "$SDK/cmdline-tools-tmp"
@@ -49,34 +47,21 @@ jobs:
           rm -rf "$SDK/cmdline-tools/latest"
           mv "$SDK/cmdline-tools-tmp/cmdline-tools" "$SDK/cmdline-tools/latest"
 
-          # 关键：让 buildozer 找得到的旧路径 tools/bin/sdkmanager
           mkdir -p "$SDK/tools/bin"
           ln -sf "$SDK/cmdline-tools/latest/bin/sdkmanager" "$SDK/tools/bin/sdkmanager"
           ln -sf "$SDK/cmdline-tools/latest/bin/avdmanager" "$SDK/tools/bin/avdmanager"
-          # 部分脚本还要 tools/lib 或 tools/ 下的 jar
           ln -sfn "$SDK/cmdline-tools/latest/lib" "$SDK/tools/lib"
-
-          export PATH="$SDK/cmdline-tools/latest/bin:$SDK/platform-tools:$PATH"
-          echo "sdkmanager => $(ls -l $SDK/tools/bin/sdkmanager)"
 
           yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" --licenses > /dev/null 2>&1 || true
           yes | "$SDK/tools/bin/sdkmanager" --sdk_root="$SDK" \
-            "platform-tools" \
-            "build-tools;33.0.2" \
-            "platforms;android-33" \
-            "platforms;android-31" 2>&1 | tail -15 || true
+            "platform-tools" "build-tools;33.0.2" "platforms;android-33" 2>&1 | tail -10 || true
+          find "$SDK" -name "aidl" -type f | head -3
 
-          echo "=== aidl ==="
-          find "$SDK" -name "aidl" -type f | head -5
-          echo "=== 验证 sdkmanager 可执行 ==="
-          "$SDK/tools/bin/sdkmanager" --version || true
-
-      - name: Step 2 - build APK
+      - name: Build APK (debug)
         run: |
           set -o pipefail
-          # 确保 buildozer 能看到兼容路径
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$PATH"
-          buildozer -v android debug 2>&1 | tail -200
+          buildozer -v android debug 2>&1 | tail -250
           echo "=== bin ==="
           ls -la bin/ 2>/dev/null || true
 
