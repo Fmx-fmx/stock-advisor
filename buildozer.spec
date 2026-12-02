@@ -16,7 +16,6 @@ android.ndk = 25b
 android.accept_sdk_license = True
 android.permissions = INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK
 android.bootstrap = service_only
-android.entrypoint = org.kivy.android.PythonService
 android.allow_backup = True
 
 [buildozer]
