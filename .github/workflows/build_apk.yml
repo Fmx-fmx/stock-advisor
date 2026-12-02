@@ -11,6 +11,7 @@ jobs:
     timeout-minutes: 90
     container:
       image: kivy/buildozer:latest
+      options: --user root
       volumes:
         - /home/runner/.buildozer:/home/user/.buildozer
 
@@ -20,15 +21,15 @@ jobs:
       - name: Verify environment
         run: |
           python3 --version
-          buildozer --version
-          java -version 2>&1 || true
+          buildozer --version 2>&1 | head -3
           echo "ANDROID_HOME=$ANDROID_HOME"
-          ls $ANDROID_HOME 2>/dev/null || true
+          ls "$ANDROID_HOME" 2>/dev/null | head
 
       - name: Build APK (debug)
         run: |
           set -o pipefail
-          buildozer -v android debug 2>&1 | tail -250
+          # 用 yes 喂入所有 y/n 确认，避免 EOFError
+          yes | buildozer -v android debug 2>&1 | tail -250
           echo "=== bin ==="
           ls -la bin/ 2>/dev/null || true
 
