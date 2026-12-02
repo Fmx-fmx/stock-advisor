@@ -8,6 +8,7 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -31,26 +32,18 @@ jobs:
           pip install --upgrade pip
           pip install "cython<3.0" buildozer
 
-      - name: Pre-accept Android SDK licenses
-        run: |
-          export ANDROID_HOME="$HOME/.buildozer/android/platform/android-sdk"
-          export ANDROID_SDK_ROOT="$ANDROID_HOME"
-          mkdir -p "$ANDROID_HOME/licenses"
-          echo "y" | sdkmanager --licenses || true
-          yes | sdkmanager --licenses || true
-
       - name: Build APK (debug)
         run: |
           set -o pipefail
-          # 自动应答所有 y/N 提示（SDK 许可证）
-          yes | buildozer -v android debug 2>&1 | tail -150
+          buildozer -v android debug 2>&1 | tail -200
+          echo "=== bin 目录 ==="
+          ls -la bin/ 2>/dev/null || true
 
       - name: Locate APK
         if: always()
         run: |
-          echo "--- bin 目录 ---"
-          ls -la bin/ 2>/dev/null || echo "bin 不存在"
           find . -name "*.apk" -type f 2>/dev/null | head -20
+          ls -la bin/ 2>/dev/null || echo "bin 不存在"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
