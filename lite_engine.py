@@ -238,12 +238,8 @@ def market_state(panel: Panel) -> dict:
 
 
 # ---------------------------------------------------------------- 实时行情
-def fetch_quotes(codes: list[str]) -> dict[str, tuple[str, float]]:
-    """腾讯行情，返回 {code: (name, price)}。失败返回空。"""
-    if not codes:
-        return {}
+def _fetch_tencent(codes: list[str]) -> dict[str, tuple[str, float]]:
     out: dict[str, tuple[str, float]] = {}
-    # 分批请求，每批 50 只
     for i in range(0, len(codes), 50):
         batch = codes[i:i + 50]
         qs = []
@@ -271,12 +267,92 @@ def fetch_quotes(codes: list[str]) -> dict[str, tuple[str, float]]:
                 price = float(parts[3])
             except (ValueError, IndexError):
                 continue
-            # 从 q=sh600000 里取代码
             head = line.split("_")[1].split("=")[0] if "_" in line else ""
             code = head[2:] if len(head) > 2 else ""
             if code and price > 0:
                 out[code] = (name, price)
     return out
+
+
+def _fetch_sina(codes: list[str]) -> dict[str, tuple[str, float]]:
+    """新浪行情备用源。"""
+    out: dict[str, tuple[str, float]] = {}
+    for i in range(0, len(codes), 50):
+        batch = codes[i:i + 50]
+        qs = []
+        for c in batch:
+            prefix = "sh" if c.startswith(("6", "68")) else "sz"
+            qs.append(f"{prefix}{c}")
+        url = "https://hq.sinajs.cn/list=" + ",".join(qs)
+        try:
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0",
+                         "Referer": "https://finance.sina.com.cn"})
+            with urllib.request.urlopen(req, timeout=8) as resp:
+                text = resp.read().decode("gbk", errors="ignore")
+        except Exception:
+            continue
+        for line in text.split(";"):
+            line = line.strip()
+            if not line or "=" not in line:
+                continue
+            key, _, payload = line.partition("=")
+            payload = payload.strip().strip('"')
+            parts = payload.split(",")
+            if len(parts) < 4:
+                continue
+            code = key.split("_")[-1][2:] if "_" in key else ""
+            name = parts[0] if parts else ""
+            try:
+                price = float(parts[1])
+            except (ValueError, IndexError):
+                continue
+            if code and price > 0:
+                out[code] = (name, price)
+    return out
+
+
+def _fetch_eastmoney(codes: list[str]) -> dict[str, tuple[str, float]]:
+    """东方财富备用源。"""
+    out: dict[str, tuple[str, float]] = {}
+    for code in codes:
+        secid = ("1." if code.startswith(("6", "68")) else "0.") + code
+        url = ("https://push2.eastmoney.com/api/qt/stock/get"
+               f"?secid={secid}&fields=f43,f57,f58")
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", errors="ignore"))
+            d = data.get("data") or {}
+            price_raw = d.get("f43")
+            name = d.get("f58") or ""
+            if price_raw is None:
+                continue
+            price = float(price_raw) / 100.0
+            if price > 0:
+                out[code] = (name, price)
+        except Exception:
+            continue
+    return out
+
+
+def fetch_quotes(codes: list[str]) -> dict[str, tuple[str, float]]:
+    """多源实时行情：腾讯 → 新浪 → 东财，任一成功即用。"""
+    if not codes:
+        return {}
+    for fn in (_fetch_tencent, _fetch_sina):
+        try:
+            r = fn(codes)
+            if r:
+                return r
+        except Exception:
+            continue
+    # 东财逐只请求较慢，只在前面全失败时兜底，且限制数量
+    try:
+        return _fetch_eastmoney(codes[:60])
+    except Exception:
+        return {}
 
 
 # ---------------------------------------------------------------- 主决策
