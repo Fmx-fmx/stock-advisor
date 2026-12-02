@@ -3,15 +3,16 @@ title = A股决策助手
 package.name = stockadvisor
 package.domain = com.yg
 source.dir = .
-source.include_exts = py,png,jpg,kv,atlas,html,json,txt,yaml
+source.include_exts = py,png,jpg,kv,json,svg,txt,yaml,parquet
 version = 1.0
-requirements = python3,flask,requests,pandas,numpy,akshare,lightgbm,scikit-learn,pyyaml,tqdm
+# 纯标准库 + Kivy，无需 pandas/numpy/flask，构建成功率最高
+requirements = python3,kivy,android
 orientation = portrait
 fullscreen = 0
 
 [android]
 archs = arm64-v8a
-permissions = INTERNET, WRITE_EXTERNAL_STORAGE, READ_EXTERNAL_STORAGE, WAKE_LOCK
+permissions = INTERNET, ACCESS_NETWORK_STATE, WAKE_LOCK
 
 [buildozer]
 log_level = 2
