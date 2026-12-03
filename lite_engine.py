@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import math
 import os
+import threading
 import urllib.request
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -338,22 +339,28 @@ def _fetch_eastmoney(codes: list[str]) -> dict[str, tuple[str, float]]:
 
 
 def fetch_quotes(codes: list[str]) -> dict[str, tuple[str, float]]:
-    """多源实时行情：腾讯 → 新浪 → 东财，任一成功即用。"""
+    """多源实时行情：腾讯 → 新浪，带总超时保护；失败返回空（用收盘价兜底）。"""
     if not codes:
         return {}
-    for fn in (_fetch_tencent, _fetch_sina):
-        try:
-            r = fn(codes)
-            if r:
-                return r
-        except Exception:
-            continue
-    # 东财逐只请求较慢，只在前面全失败时兜底，且限制数量
-    try:
-        return _fetch_eastmoney(codes[:60])
-    except Exception:
-        return {}
 
+    result: dict[str, tuple[str, float]] = {}
+    done = threading.Event()
+
+    def _worker():
+        for fn in (_fetch_tencent, _fetch_sina):
+            try:
+                r = fn(codes)
+                if r:
+                    result.update(r)
+                    done.set()
+                    return
+            except Exception:
+                continue
+
+    t = threading.Thread(target=_worker, daemon=True)
+    t.start()
+    t.join(timeout=12.0)   # 总超时 12 秒，超时就用收盘价
+    return dict(result)
 
 # ---------------------------------------------------------------- 主决策
 def decide(panel: Panel, cash: float, positions: dict, cfg: dict | None = None,
